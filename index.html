@@ -7,7 +7,7 @@
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#ff6600">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="style.css?v=30">
+    <link rel="stylesheet" href="style.css?v=40">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
 <body>
@@ -132,26 +132,38 @@
                         </select>
                     </div>
 
-                    <div class="input-group">
-                        <label>Precio Final de Venta (COP)</label>
-                        <input type="text" id="precio_venta" placeholder="Ej: 1.100.000" oninput="formatearMoneda(this)" required>
+                    <div class="row">
+                        <div class="input-group">
+                            <label>Precio Final Venta (COP)</label>
+                            <input type="text" id="precio_venta" placeholder="Ej: 1.100.000" oninput="formatearMoneda(this)" required>
+                        </div>
+                        <div class="input-group">
+                            <label>Cuota Inicial / Abono</label>
+                            <input type="text" id="cuota_inicial" placeholder="Ej: 300.000 (Opcional)" oninput="formatearMoneda(this)">
+                        </div>
                     </div>
+
                     <button type="submit" class="btn-primary" id="btn-confirmar-venta" disabled>Confirmar Venta</button>
                 </form>
             </div>
         </section>
 
-        <!-- Pestaña: Historial de Ventas -->
+        <!-- Pestaña: Historial de Ventas CON FILTRO DE MESES -->
         <section id="ventas" class="tab-content">
             <div class="card">
-                <div class="card-header">
-                    <h3>Historial de Equipos Vendidos</h3>
-                    <button class="btn-pdf" onclick="descargarPDF('ventas')"><i class="fas fa-file-pdf"></i> PDF</button>
+                <div class="card-header" style="flex-wrap: wrap; gap: 15px;">
+                    <h3 style="margin:0; border:none; padding:0;">Historial de Equipos Vendidos</h3>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <select id="filtro-mes-ventas" onchange="renderizarVistas()" style="padding: 8px 12px; border: 1px solid var(--primary-orange); border-radius: 6px; cursor: pointer; font-weight: bold; width: auto; font-size: 14px;">
+                            <option value="todos">Mes: Todos</option>
+                        </select>
+                        <button class="btn-pdf" onclick="descargarPDF('ventas')"><i class="fas fa-file-pdf"></i> PDF</button>
+                    </div>
                 </div>
                 <div class="table-responsive">
                     <table id="tabla-ventas">
                         <thead>
-                            <tr><th>Fecha y Hora</th><th>IMEI</th><th>Modelo</th><th>Costo</th><th>Venta</th><th>Plataforma</th><th>Ganancia</th></tr>
+                            <tr><th>Fecha y Hora</th><th>IMEI</th><th>Modelo</th><th>Costo</th><th>Venta Neta</th><th>Plataforma</th><th>Ganancia</th></tr>
                         </thead>
                         <tbody></tbody>
                     </table>
@@ -277,6 +289,6 @@
     <script src="https://unpkg.com/html5-qrcode"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
-    <script src="app.js?v=30"></script>
+    <script src="app.js?v=40"></script>
 </body>
 </html>

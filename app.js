@@ -97,10 +97,21 @@ const formatCOP = (num) => new Intl.NumberFormat('es-CO', { style: 'currency', c
 // ==========================================
 // 3. BASES DE DATOS LOCALES Y GOOGLE SHEETS
 // ==========================================
-let inventario = JSON.parse(localStorage.getItem('tecnoaldy_inventario')) || [];
-let ventas = JSON.parse(localStorage.getItem('tecnoaldy_ventas')) || [];
-let registroHistorico = JSON.parse(localStorage.getItem('tecnoaldy_registro')) || inventario.slice(); 
+let inventario = [];
+let ventas = [];
+let registroHistorico = [];
 let equipoEncontrado = null; 
+
+try {
+    inventario = JSON.parse(localStorage.getItem('tecnoaldy_inventario')) || [];
+    ventas = JSON.parse(localStorage.getItem('tecnoaldy_ventas')) || [];
+    registroHistorico = JSON.parse(localStorage.getItem('tecnoaldy_registro')) || inventario.slice(); 
+} catch(e) {
+    console.warn("Memoria local reiniciada");
+}
+
+inventario = inventario.filter(eq => eq && eq.imei);
+ventas = ventas.filter(eq => eq && eq.imei);
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyAA7YCwYfS-br1AZ9MhFocPWLQDk7rDsYnYcOst5Kx0lR8IO6eJUFCTnO536dsTchJ/exec"; 
 
@@ -133,36 +144,103 @@ function renderizarVistas() {
     const listaImeis = document.getElementById('lista-imeis');
     const listaImeisVentas = document.getElementById('lista-imeis-ventas');
     
-    tbodyInventario.innerHTML = '';
-    listaImeis.innerHTML = ''; 
+    // --- 1. RENDERIZAR INVENTARIO ---
+    if(tbodyInventario) tbodyInventario.innerHTML = '';
+    if(listaImeis) listaImeis.innerHTML = ''; 
+    
     inventario.forEach((equipo, index) => {
-        tbodyInventario.innerHTML += `
+        if(!equipo || !equipo.imei) return;
+        if(tbodyInventario) tbodyInventario.innerHTML += `
             <tr>
                 <td style="color: var(--primary-orange); font-weight: bold;">${index + 1}</td>
                 <td>${limpiarFecha(equipo.fecha)}</td><td>${equipo.imei}</td>
                 <td><strong>${equipo.modelo}</strong></td><td>${equipo.ram}/${equipo.rom}</td>
                 <td>${formatCOP(equipo.precio_entrada)}</td>
             </tr>`;
-        listaImeis.innerHTML += `<option value="${equipo.imei}">${equipo.modelo}</option>`;
+        if(listaImeis) listaImeis.innerHTML += `<option value="${equipo.imei}">${equipo.modelo}</option>`;
     });
 
-    tbodyVentas.innerHTML = '';
+    // --- 2. RENDERIZAR HISTORIAL DE VENTAS (CÁLCULOS, FILTROS Y TOTALES) ---
+    if(tbodyVentas) tbodyVentas.innerHTML = '';
     if(listaImeisVentas) listaImeisVentas.innerHTML = '';
-    ventas.forEach(venta => {
-        tbodyVentas.innerHTML += `
+    
+    // Preparar el filtro de meses extrayendo fechas (MM/YYYY)
+    const selectMes = document.getElementById('filtro-mes-ventas');
+    const mesActualFiltro = selectMes ? selectMes.value : 'todos';
+    
+    let mesesDisponibles = new Set();
+    ventas.forEach(v => {
+        const match = String(v.fecha_hora_venta).match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+        if (match) mesesDisponibles.add(`${match[2].padStart(2, '0')}/${match[3]}`); // Guardar "05/2026"
+    });
+
+    if (selectMes) {
+        selectMes.innerHTML = '<option value="todos">Mes: Todos</option>';
+        const nombresMeses = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+        Array.from(mesesDisponibles).sort().reverse().forEach(mes => {
+            const [m, a] = mes.split('/');
+            const opt = document.createElement('option');
+            opt.value = mes;
+            opt.textContent = `${nombresMeses[parseInt(m)-1]} ${a}`;
+            if(mes === mesActualFiltro) opt.selected = true;
+            selectMes.appendChild(opt);
+        });
+    }
+
+    // Filtrar los datos si el usuario eligió un mes específico
+    const ventasFiltradas = ventas.filter(v => {
+        if(!v || !v.imei) return false;
+        if (mesActualFiltro === 'todos') return true;
+        const match = String(v.fecha_hora_venta).match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+        if(match) {
+            return `${match[2].padStart(2, '0')}/${match[3]}` === mesActualFiltro;
+        }
+        return true;
+    });
+
+    let totalVentaCalculado = 0;
+    let totalGananciaCalculado = 0;
+    
+    ventasFiltradas.forEach(venta => {
+        // Cálculo Mágico de Venta Neta (Precio Venta - Cuota Inicial)
+        let valorNetoVenta = venta.saldo_pendiente !== undefined ? venta.saldo_pendiente : venta.precio_venta;
+        
+        totalVentaCalculado += valorNetoVenta;
+        totalGananciaCalculado += venta.ganancia;
+        
+        let textoAbono = venta.cuota_inicial > 0 
+            ? `<br><small style="color: #666;">Precio Total: ${formatCOP(venta.precio_venta)}<br>Abono: ${formatCOP(venta.cuota_inicial)}</small>` 
+            : '';
+        
+        if(tbodyVentas) tbodyVentas.innerHTML += `
             <tr>
                 <td style="font-size: 13px;">${limpiarFecha(venta.fecha_hora_venta)}</td>
                 <td>${venta.imei}</td><td><strong>${venta.modelo}</strong></td>
-                <td>${formatCOP(venta.precio_entrada)}</td><td>${formatCOP(venta.precio_venta)}</td>
+                <td>${formatCOP(venta.precio_entrada)}</td>
+                <td><span style="color: #dc3545; font-weight: bold;">${formatCOP(valorNetoVenta)}</span> ${textoAbono}</td>
                 <td style="color: var(--primary-orange); font-size: 13px;">${venta.plataforma || 'N/A'}</td>
                 <td style="color: #28a745; font-weight: bold;">+ ${formatCOP(venta.ganancia)}</td>
             </tr>`;
+            
         if(listaImeisVentas) listaImeisVentas.innerHTML += `<option value="${venta.imei}">${venta.modelo}</option>`;
     });
 
+    // Añadir fila de totales al final de la tabla
+    if (ventasFiltradas.length > 0 && tbodyVentas) {
+        tbodyVentas.innerHTML += `
+            <tr style="background-color: rgba(255, 102, 0, 0.1);">
+                <td colspan="4" style="text-align: right; font-weight: bold; color: var(--primary-orange); font-size: 15px;">TOTALES ${mesActualFiltro === 'todos' ? 'GENERALES' : 'DEL MES'}:</td>
+                <td style="font-weight: bold; color: #dc3545; font-size: 15px;">${formatCOP(totalVentaCalculado)}</td>
+                <td></td>
+                <td style="font-weight: bold; color: #28a745; font-size: 15px;">+ ${formatCOP(totalGananciaCalculado)}</td>
+            </tr>`;
+    }
+
+    // --- 3. RENDERIZAR REGISTRO MASTER ---
     if(tbodyRegistro) {
         tbodyRegistro.innerHTML = '';
         registroHistorico.forEach(equipo => {
+            if(!equipo || !equipo.imei) return;
             tbodyRegistro.innerHTML += `
                 <tr>
                     <td>${limpiarFecha(equipo.fecha)}</td><td>${equipo.imei}</td>
@@ -179,7 +257,7 @@ function renderizarVistas() {
 const tacDB = { "35912345": { modelo: "Samsung Galaxy A54", ram: 8, rom: 256 } };
 
 async function autocompletarDatosIMEI(imei) {
-    const equipoExistente = inventario.find(eq => eq.imei.toString() === imei.toString());
+    const equipoExistente = inventario.find(eq => eq && eq.imei && String(eq.imei) === String(imei));
     
     if (equipoExistente) {
         document.getElementById('modelo').value = "";
@@ -202,7 +280,7 @@ async function autocompletarDatosIMEI(imei) {
         return; 
     }
 
-    const tac = imei.substring(0, 8);
+    const tac = String(imei).substring(0, 8);
     const spinner = document.getElementById('loading-imei');
     const btnScan = document.getElementById('btn-scan-imei');
     
@@ -260,7 +338,7 @@ document.getElementById('form-ingreso').addEventListener('submit', function(e) {
     e.preventDefault();
     const imeiIngresado = document.getElementById('imei').value;
     
-    if (inventario.find(eq => eq.imei === imeiIngresado)) {
+    if (inventario.find(eq => eq && eq.imei && String(eq.imei) === String(imeiIngresado))) {
         mostrarAlerta('Atención', 'Este IMEI ya se encuentra registrado en el inventario actual.', 'warning');
         return;
     }
@@ -306,7 +384,8 @@ document.getElementById('form-ingreso').addEventListener('submit', function(e) {
 
 document.getElementById('buscar_imei').addEventListener('input', function(e) {
     const valorInput = e.target.value;
-    equipoEncontrado = inventario.find(eq => eq.imei.toString() === valorInput);
+    equipoEncontrado = inventario.find(eq => eq && eq.imei && String(eq.imei) === String(valorInput));
+    
     const infoBox = document.getElementById('info-equipo-venta');
     const btnConfirmar = document.getElementById('btn-confirmar-venta');
 
@@ -328,16 +407,23 @@ document.getElementById('form-venta').addEventListener('submit', function(e) {
     const precioVenta = limpiarNumero(document.getElementById('precio_venta').value);
     const plataformaSeleccionada = document.getElementById('plataforma_venta').value;
     
+    const cuotaInput = document.getElementById('cuota_inicial');
+    const cuotaTexto = cuotaInput ? cuotaInput.value : '';
+    const cuotaInicial = cuotaTexto ? limpiarNumero(cuotaTexto) : 0;
+    const saldoPendiente = precioVenta - cuotaInicial;
+    
     const ahora = new Date();
     const nuevaVenta = {
         ...equipoEncontrado,
         fecha_hora_venta: `${ahora.toLocaleDateString('es-CO')} - ${ahora.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}`,
         precio_venta: precioVenta,
+        cuota_inicial: cuotaInicial,
+        saldo_pendiente: saldoPendiente,
         plataforma: plataformaSeleccionada,
         ganancia: precioVenta - equipoEncontrado.precio_entrada
     };
 
-    inventario = inventario.filter(item => item.imei !== equipoEncontrado.imei);
+    inventario = inventario.filter(item => item && String(item.imei) !== String(equipoEncontrado.imei));
     ventas.push(nuevaVenta);
     
     guardarDatosLocales();
@@ -417,11 +503,39 @@ window.descargarPDF = function(tipo) {
         ]);
     } else if (tipo === 'ventas') {
         titulo = "Historial de Ventas - TecnoAldy";
-        columnas = ["Fecha Venta", "IMEI", "Modelo", "Plataforma", "Costo", "Venta", "Ganancia"];
-        filas = ventas.map(v => [
-            limpiarFecha(v.fecha_hora_venta), v.imei, v.modelo, v.plataforma || 'Contado', 
-            formatCOP(v.precio_entrada), formatCOP(v.precio_venta), formatCOP(v.ganancia)
-        ]);
+        columnas = ["Fecha Venta", "IMEI", "Modelo", "Plataforma", "Costo", "Venta Neta", "Ganancia"];
+        
+        // Replicar el filtro de mes para el PDF
+        const selectMes = document.getElementById('filtro-mes-ventas');
+        const mesActualFiltro = selectMes ? selectMes.value : 'todos';
+        
+        const ventasFiltradasPDF = ventas.filter(v => {
+            if(!v || !v.imei) return false;
+            if (mesActualFiltro === 'todos') return true;
+            const match = String(v.fecha_hora_venta).match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+            if(match) return `${match[2].padStart(2, '0')}/${match[3]}` === mesActualFiltro;
+            return true;
+        });
+
+        let tVenta = 0;
+        let tGanancia = 0;
+
+        filas = ventasFiltradasPDF.map(v => {
+            let valorNeto = v.saldo_pendiente !== undefined ? v.saldo_pendiente : v.precio_venta;
+            tVenta += valorNeto;
+            tGanancia += v.ganancia;
+            
+            return [
+                limpiarFecha(v.fecha_hora_venta), v.imei, v.modelo, v.plataforma || 'Contado', 
+                formatCOP(v.precio_entrada), formatCOP(valorNeto), formatCOP(v.ganancia)
+            ];
+        });
+
+        // Insertar fila de Totales en el PDF
+        if (ventasFiltradasPDF.length > 0) {
+            filas.push(["", "", "", "TOTALES:", "", formatCOP(tVenta), formatCOP(tGanancia)]);
+        }
+
     } else if (tipo === 'registro') {
         titulo = "Registro Histórico Master - TecnoAldy";
         columnas = ["Fecha Ingreso", "IMEI", "Modelo", "RAM/ROM", "Precio Costo"];
@@ -448,8 +562,14 @@ window.descargarPDF = function(tipo) {
             if (data.section === 'body') {
                 const nombreColumna = columnas[data.column.index];
                 if (nombreColumna === "Precio Costo" || nombreColumna === "Costo") { data.cell.styles.textColor = [40, 167, 69]; data.cell.styles.fontStyle = 'bold'; }
-                if (nombreColumna === "Venta") { data.cell.styles.textColor = [220, 53, 69]; data.cell.styles.fontStyle = 'bold'; }
+                if (nombreColumna === "Venta" || nombreColumna === "Venta Neta") { data.cell.styles.textColor = [220, 53, 69]; data.cell.styles.fontStyle = 'bold'; }
                 if (nombreColumna === "Plataforma") { data.cell.styles.textColor = [0, 123, 255]; data.cell.styles.fontStyle = 'bold'; }
+                
+                // Pintar color especial al TOTAL final del PDF
+                if (data.row.raw && data.row.raw[3] === "TOTALES:") {
+                    data.cell.styles.fontStyle = 'bold';
+                    data.cell.styles.fillColor = [255, 240, 230]; 
+                }
             }
         }
     });
@@ -488,8 +608,10 @@ if (canvasFirma) {
     canvasFirma.addEventListener('touchend', detener);
     
     window.limpiarFirma = () => { 
-        ctxFirma.fillStyle = "#ffffff"; 
-        ctxFirma.fillRect(0, 0, canvasFirma.width, canvasFirma.height); 
+        if(ctxFirma) {
+            ctxFirma.fillStyle = "#ffffff"; 
+            ctxFirma.fillRect(0, 0, canvasFirma.width, canvasFirma.height); 
+        }
     };
     limpiarFirma(); 
 }
@@ -498,7 +620,8 @@ const inputBuscarFactura = document.getElementById('buscar_imei_factura');
 if (inputBuscarFactura) {
     inputBuscarFactura.addEventListener('input', function(e) {
         const valorInput = e.target.value;
-        equipoVendidoEncontrado = ventas.find(eq => eq.imei.toString() === valorInput);
+        equipoVendidoEncontrado = ventas.find(eq => eq && eq.imei && String(eq.imei) === String(valorInput));
+        
         const infoBox = document.getElementById('info-equipo-factura');
         const btnGenerar = document.getElementById('btn-generar-factura');
 
@@ -529,7 +652,7 @@ if (formFactura) {
         const valorCuota = document.getElementById('factura_valor_cuota') ? document.getElementById('factura_valor_cuota').value : '';
         const frecuencia = document.getElementById('factura_frecuencia') ? document.getElementById('factura_frecuencia').value : '';
 
-        const firmaDatos = canvasFirma.toDataURL('image/jpeg', 0.6); 
+        const firmaDatos = canvasFirma ? canvasFirma.toDataURL('image/jpeg', 0.6) : null; 
         
         generarFacturaClientePDF(equipoVendidoEncontrado, nombre, cedula, telefono, vendedor, firmaDatos, cuotas, valorCuota, frecuencia);
         
@@ -605,6 +728,22 @@ function generarFacturaClientePDF(equipo, cliente, cedula, telefono, vendedor, f
 
         let finalY = doc.lastAutoTable.finalY + 5;
 
+        if (equipo.cuota_inicial > 0) {
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "bold");
+            doc.text(`Valor Total: ${formatCOP(equipo.precio_venta)}`, 130, finalY + 2);
+            doc.text(`Cuota Inicial (Abono): ${formatCOP(equipo.cuota_inicial)}`, 130, finalY + 8);
+            doc.setTextColor(220, 53, 69); 
+            doc.text(`Saldo a Financiar: ${formatCOP(equipo.saldo_pendiente)}`, 130, finalY + 14);
+            doc.setTextColor(0, 0, 0); 
+            finalY += 22;
+        } else {
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "bold");
+            doc.text(`Total Pagado: ${formatCOP(equipo.precio_venta)}`, 130, finalY + 2);
+            finalY += 10;
+        }
+
         if (cuotas || valorCuota || frecuencia) {
             doc.setDrawColor(200, 200, 200);
             doc.setFillColor(245, 245, 245);
@@ -612,16 +751,16 @@ function generarFacturaClientePDF(equipo, cliente, cedula, telefono, vendedor, f
             
             doc.setFontSize(9);
             doc.setTextColor(0, 0, 0);
-            doc.setFont(undefined, "bold");
-            doc.text("DETALLE DE FINANCIACIÓN:", 18, finalY + 7);
+            doc.setFont("helvetica", "bold");
+            doc.text("PLAN DE PAGOS:", 18, finalY + 7);
             
-            doc.setFont(undefined, "normal");
+            doc.setFont("helvetica", "normal");
             let textoCredito = `N° Cuotas: ${cuotas || 'N/A'}    |    Valor Cuota: ${valorCuota ? '$'+valorCuota : 'N/A'}    |    Frecuencia: ${frecuencia ? 'Cada ' + frecuencia + ' días' : 'N/A'}`;
-            doc.text(textoCredito, 70, finalY + 7);
+            doc.text(textoCredito, 50, finalY + 7);
             
             finalY += 20;
         } else {
-            finalY += 10;
+            finalY += 5;
         }
 
         doc.setFontSize(11);
@@ -655,12 +794,14 @@ function generarFacturaClientePDF(equipo, cliente, cedula, telefono, vendedor, f
         doc.text("Firma Vendedor Autorizado", 50, yPos + 35, { align: 'center' });
         doc.text("TECNOALDY", 50, yPos + 40, { align: 'center' });
 
-        doc.addImage(firmaClienteBase64, 'JPEG', 130, yPos - 5, 60, 32, 'firma', 'FAST'); 
+        if (firmaClienteBase64) {
+            doc.addImage(firmaClienteBase64, 'JPEG', 130, yPos - 5, 60, 32, 'firma', 'FAST'); 
+        }
         doc.line(130, yPos + 30, 190, yPos + 30);
         doc.text("Firma Cliente / Comprador", 160, yPos + 35, { align: 'center' });
-        doc.setFont(undefined, 'bold');
+        doc.setFont("helvetica", "bold");
         doc.text(cliente, 160, yPos + 40, { align: 'center' }); 
-        doc.setFont(undefined, 'normal');
+        doc.setFont("helvetica", "normal");
         doc.text(`C.C: ${cedula}`, 160, yPos + 45, { align: 'center' }); 
 
         const nombreArchivo = `Factura_${cliente.replace(/ /g, "_")}_${equipo.modelo}.pdf`;
