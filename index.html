@@ -3,269 +3,515 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inventario - TecnoAldy</title>
+    <title>Inventario Premium</title>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#ff6600">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="style.css?v=40">
+    <link rel="stylesheet" href="style.css?v=200">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
 <body>
-    <div id="install-banner" class="install-banner" style="display: none;">
-        <div class="install-info">
-            <img src="icon-192.png" alt="TecnoAldy App" class="install-icon">
-            <div><h4>Instalar TecnoAldy</h4><p>Agrega el inventario a tu pantalla de inicio</p></div>
+
+    <!-- ==========================================
+         PANTALLA DE CARGA INICIAL
+         ========================================== -->
+    <div id="loading-screen" class="fullscreen-overlay">
+        <div class="loading-box">
+            <img src="logo.png" alt="Inventario Premium" class="auth-logo" onerror="this.style.display='none'">
+            <div class="spinner-rgb" style="width: 36px; height: 36px; margin: 15px auto;"></div>
+            <p style="color: var(--text-muted); font-size: 14px;">Conectando con Inventario Premium...</p>
         </div>
-        <button id="btn-instalar" class="btn-primary" style="margin-top: 0; width: auto; padding: 8px 15px;">Instalar</button>
-        <button id="btn-cerrar-banner" class="close-banner">&times;</button>
     </div>
 
-    <div class="mobile-header">
-        <div class="logo-mobile">TecnoAldy</div>
-        <button id="menu-toggle" class="hamburger-btn"><i class="fas fa-bars"></i></button>
-    </div>
-    <div id="mobile-overlay" class="overlay"></div>
+    <!-- ==========================================
+         PANTALLA DE LOGIN (SOLO ACCESO AUTORIZADO)
+         ========================================== -->
+    <div id="login-screen" class="fullscreen-overlay" style="display: none;">
+        <div class="auth-card">
+            <img src="logo.png" alt="Inventario Premium" class="auth-logo" onerror="this.style.display='none'">
+            <h2 style="color: var(--primary-orange); margin-bottom: 5px;">Inventario Premium</h2>
+            <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 25px;">Gestión Profesional de Equipos y Facturación POS</p>
 
-    <div class="bg-logo"><img src="logo.png" alt="TecnoAldy Fondo"></div>
+            <form id="form-login">
+                <div class="input-group" style="text-align: left;">
+                    <label>Correo Electrónico</label>
+                    <input type="email" id="login-email" placeholder="correo@tunegocio.com" required autocomplete="username">
+                </div>
+                <div class="input-group" style="text-align: left;">
+                    <label>Contraseña</label>
+                    <div class="password-wrapper">
+                        <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password">
+                        <button type="button" id="toggle-password" class="toggle-pass-btn" title="Mostrar/Ocultar">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary" id="btn-login">
+                    <i class="fas fa-sign-in-alt"></i> Iniciar Sesión
+                </button>
+            </form>
 
-    <div class="sidebar">
-        <div class="logo-container">
-            <h2>TecnoAldy</h2><p>Control de Equipos</p>
+            <button type="button" id="btn-forgot-password" class="link-btn">
+                ¿Olvidaste tu contraseña?
+            </button>
+
+            <div class="auth-footer">
+                <p>¿Deseas adquirir una licencia para tu negocio?</p>
+                <a href="https://wa.me/573027364763?text=Hola,%20deseo%20informaci%C3%B3n%20para%20adquirir%20Inventario%20Premium" target="_blank" class="wa-mini-link">
+                    <i class="fab fa-whatsapp"></i> Solicitar cuenta por WhatsApp
+                </a>
+            </div>
         </div>
-        <nav>
-            <button class="nav-btn active" onclick="showTab('nuevo', this)"><i class="fas fa-plus"></i> Ingresar Equipo</button>
-            <button class="nav-btn" onclick="showTab('nueva-venta', this)"><i class="fas fa-shopping-cart"></i> Ingresar Venta</button>
-            <button class="nav-btn" onclick="showTab('inventario', this)"><i class="fas fa-box"></i> Inventario Actual</button>
-            <button class="nav-btn" onclick="showTab('ventas', this)"><i class="fas fa-coins"></i> Historial Ventas</button>
-            <button class="nav-btn" onclick="showTab('registro', this)"><i class="fas fa-history"></i> Registro Histórico</button>
-            <button class="nav-btn" onclick="showTab('factura', this)"><i class="fas fa-file-invoice"></i> Crear Factura</button>
-        </nav>
     </div>
 
-    <main class="content">
-        <!-- Pestaña: Nuevo Equipo -->
-        <section id="nuevo" class="tab-content active">
-            <div class="card form-card">
-                <h3>Registrar Nuevo Teléfono</h3>
-                <form id="form-ingreso">
-                    <div class="input-group">
-                        <label>Fecha de Ingreso</label>
-                        <input type="date" id="fecha" required>
-                    </div>
-                    <div class="input-group">
-                        <label>IMEI del Equipo</label>
-                        <div class="imei-scanner-group">
-                            <input type="number" id="imei" placeholder="Ej: 359123..." required>
-                            <div id="loading-imei" class="spinner-rgb" style="display: none;"></div>
-                            <button type="button" class="btn-scan" id="btn-scan-imei" onclick="abrirScanner('imei')"><i class="fas fa-barcode"></i> Escanear</button>
-                        </div>
-                    </div>
-                    <div class="input-group">
-                        <label>Modelo del Equipo</label>
-                        <input type="text" id="modelo" placeholder="Ej: Samsung Galaxy A54" required>
-                    </div>
-                    <div class="row">
-                        <div class="input-group">
-                            <label>RAM (GB)</label>
-                            <input type="number" id="ram" placeholder="Ej: 8" required>
-                        </div>
-                        <div class="input-group">
-                            <label>ROM (GB)</label>
-                            <input type="number" id="rom" placeholder="Ej: 256" required>
-                        </div>
-                    </div>
-                    <div class="input-group">
-                        <label>Precio de Entrada (COP)</label>
-                        <input type="text" id="precio_entrada" placeholder="Ej: 850.000" oninput="formatearMoneda(this)" required>
-                    </div>
-                    <button type="submit" class="btn-primary">Guardar en Inventario</button>
-                </form>
+    <!-- ==========================================
+         PANTALLA DE COBRO / SUSCRIPCIÓN VENCIDA
+         ========================================== -->
+    <div id="billing-lock-screen" class="fullscreen-overlay" style="display: none;">
+        <div class="billing-card">
+            <div class="billing-badge"><i class="fas fa-lock"></i> LICENCIA VENCIDA</div>
+            <h2 style="color: var(--primary-orange); margin-bottom: 8px;">Renueva tu Inventario Premium</h2>
+            <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 15px;">
+                Tu periodo de acceso ha finalizado. Tus datos están 100% seguros y se reactivarán al instante tras confirmar tu pago.
+            </p>
+
+            <div class="billing-price-box">
+                <span class="billing-price">$20.000</span>
+                <span class="billing-period">COP / mes</span>
             </div>
-        </section>
 
-        <!-- Pestaña: Inventario -->
-        <section id="inventario" class="tab-content">
-            <div class="card">
-                <div class="card-header">
-                    <h3>Equipos Disponibles</h3>
-                    <button class="btn-pdf" onclick="descargarPDF('inventario')"><i class="fas fa-file-pdf"></i> PDF</button>
+            <div class="billing-payment-box">
+                <p style="font-size: 13px; color: var(--text-light); margin-bottom: 10px; font-weight: bold;">
+                    Escanea el QR de Nequi Negocios o usa la Llave Bre-B:
+                </p>
+                <img src="qr-nequi.png" alt="QR Nequi Negocios" class="billing-qr" onerror="this.style.display='none'">
+                <div class="breb-box">
+                    <span>Llave Bre-B: <strong id="breb-key-text">0091258508</strong></span>
+                    <button type="button" id="btn-copy-breb" class="btn-copy-mini" title="Copiar llave">
+                        <i class="fas fa-copy"></i> Copiar
+                    </button>
                 </div>
-                <div class="table-responsive">
-                    <table id="tabla-inventario">
-                        <thead>
-                            <tr><th>N°</th><th>Fecha Ingreso</th><th>IMEI</th><th>Modelo</th><th>Specs</th><th>Precio Costo</th></tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
+                <p style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">
+                    Cuenta: <strong id="billing-user-email" style="color: var(--text-light);">---</strong>
+                </p>
             </div>
-        </section>
 
-        <!-- Pestaña: Ingresar Venta -->
-        <section id="nueva-venta" class="tab-content">
-            <div class="card form-card">
-                <h3>Registrar Salida / Venta</h3>
-                <form id="form-venta">
-                    <div class="input-group">
-                        <label>Buscar Equipo (Por Modelo o escanear IMEI)</label>
-                        <div class="imei-scanner-group">
-                            <input type="text" id="buscar_imei" list="lista-imeis" placeholder="Escribe o escanea..." required autocomplete="off">
-                            <button type="button" class="btn-scan" onclick="abrirScanner('buscar_imei')"><i class="fas fa-barcode"></i> Escanear</button>
-                        </div>
-                        <datalist id="lista-imeis"></datalist>
-                    </div>
-                    
-                    <div id="info-equipo-venta" class="info-box" style="display: none;">
-                        <p class="resaltado"><strong>Equipo Seleccionado:</strong></p>
-                        <p id="detalle-modelo"></p>
-                        <p id="detalle-costo"></p>
-                    </div>
+            <a id="billing-whatsapp-btn" href="#" target="_blank" class="btn-whatsapp">
+                <i class="fab fa-whatsapp"></i> Enviar Comprobante por WhatsApp
+            </a>
 
-                    <div class="input-group">
-                        <label>Plataforma de Pago / Crédito</label>
-                        <select id="plataforma_venta" required>
-                            <option value="Contado" selected>💰 Contado</option>
-                            <option value="Aló Crédit">📱 Aló Crédit</option>
-                            <option value="Esmiopción">📱 Esmiopción</option>
-                            <option value="Celutecno">📱 Celutecno</option>
-                            <option value="PayJoy">📱 PayJoy</option>
-                        </select>
-                    </div>
-
-                    <div class="row">
-                        <div class="input-group">
-                            <label>Precio Final Venta (COP)</label>
-                            <input type="text" id="precio_venta" placeholder="Ej: 1.100.000" oninput="formatearMoneda(this)" required>
-                        </div>
-                        <div class="input-group">
-                            <label>Cuota Inicial / Abono</label>
-                            <input type="text" id="cuota_inicial" placeholder="Ej: 300.000 (Opcional)" oninput="formatearMoneda(this)">
-                        </div>
-                    </div>
-
-                    <button type="submit" class="btn-primary" id="btn-confirmar-venta" disabled>Confirmar Venta</button>
-                </form>
+            <div class="row" style="margin-top: 12px; gap: 10px;">
+                <button type="button" id="btn-recheck-license" class="btn-primary" style="background-color: #28a745; margin-top: 0; font-size: 14px;">
+                    <i class="fas fa-sync-alt"></i> Ya pagué, verificar
+                </button>
+                <button type="button" id="btn-billing-logout" class="btn-primary" style="background-color: #333333; margin-top: 0; font-size: 14px;">
+                    <i class="fas fa-sign-out-alt"></i> Cerrar Sesión
+                </button>
             </div>
-        </section>
+        </div>
+    </div>
 
-        <!-- Pestaña: Historial de Ventas CON FILTRO DE MESES -->
-        <section id="ventas" class="tab-content">
-            <div class="card">
-                <div class="card-header" style="flex-wrap: wrap; gap: 15px;">
-                    <h3 style="margin:0; border:none; padding:0;">Historial de Equipos Vendidos</h3>
-                    <div style="display: flex; gap: 10px; align-items: center;">
-                        <select id="filtro-mes-ventas" onchange="renderizarVistas()" style="padding: 8px 12px; border: 1px solid var(--primary-orange); border-radius: 6px; cursor: pointer; font-weight: bold; width: auto; font-size: 14px;">
-                            <option value="todos">Mes: Todos</option>
-                        </select>
-                        <button class="btn-pdf" onclick="descargarPDF('ventas')"><i class="fas fa-file-pdf"></i> PDF</button>
-                    </div>
-                </div>
-                <div class="table-responsive">
-                    <table id="tabla-ventas">
-                        <thead>
-                            <tr><th>Fecha y Hora</th><th>IMEI</th><th>Modelo</th><th>Costo</th><th>Venta Neta</th><th>Plataforma</th><th>Ganancia</th></tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
+    <!-- ==========================================
+         APLICACIÓN PRINCIPAL
+         ========================================== -->
+    <div id="app-container" style="display: none; width: 100%; min-height: 100vh;">
+
+        <div id="install-banner" class="install-banner" style="display: none;">
+            <div class="install-info">
+                <img src="icon-192.png" alt="Inventario Premium" class="install-icon" onerror="this.style.display='none'">
+                <div><h4>Instalar Inventario Premium</h4><p>Agrega el sistema a tu pantalla de inicio</p></div>
             </div>
-        </section>
+            <button id="btn-instalar" class="btn-primary" style="margin-top: 0; width: auto; padding: 8px 15px;">Instalar</button>
+            <button id="btn-cerrar-banner" class="close-banner">&times;</button>
+        </div>
 
-        <!-- Pestaña: Registro Histórico -->
-        <section id="registro" class="tab-content">
-            <div class="card">
-                <div class="card-header">
-                    <h3>Registro Histórico Master</h3>
-                    <button class="btn-pdf" onclick="descargarPDF('registro')"><i class="fas fa-file-pdf"></i> PDF</button>
-                </div>
-                <div class="table-responsive">
-                    <table id="tabla-registro">
-                        <thead>
-                            <tr><th>Fecha de Ingreso</th><th>IMEI</th><th>Modelo</th><th>Specs</th><th>Costo</th></tr>
-                        </thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
+        <div class="mobile-header">
+            <div class="logo-mobile" id="mobile-business-name" onclick="location.reload()" style="cursor: pointer;" title="Actualizar aplicación">Inventario Premium</div>
+            <button id="menu-toggle" class="hamburger-btn"><i class="fas fa-bars"></i></button>
+        </div>
+        <div id="mobile-overlay" class="overlay"></div>
+
+        <div class="bg-logo"><img id="bg-logo-img" src="logo.png" alt="Fondo Inventario Premium"></div>
+
+        <div class="sidebar">
+            <div class="logo-container" onclick="location.reload()" style="cursor: pointer;" title="Actualizar aplicación">
+                <h2 id="sidebar-business-name">Inventario Premium</h2>
+                <p>Control de Equipos</p>
+                <div id="license-badge" class="license-pill">Sincronizando...</div>
             </div>
-        </section>
-        
-        <!-- Pestaña: Crear Factura -->
-        <section id="factura" class="tab-content">
-            <div class="card form-card">
-                <h3>Generar Factura de Venta</h3>
-                <form id="form-factura">
-                    <div class="input-group">
-                        <label>Buscar Equipo Vendido (Por Modelo o Escanear IMEI)</label>
-                        <div class="imei-scanner-group">
-                            <input type="text" id="buscar_imei_factura" list="lista-imeis-ventas" placeholder="Escanea el IMEI del equipo vendido..." required autocomplete="off">
-                            <button type="button" class="btn-scan" onclick="abrirScanner('buscar_imei_factura')"><i class="fas fa-barcode"></i> Escanear</button>
-                        </div>
-                        <datalist id="lista-imeis-ventas"></datalist>
-                    </div>
+            <nav>
+                <button class="nav-btn active" onclick="showTab('nuevo', this)"><i class="fas fa-plus"></i> Ingresar Equipo</button>
+                <button class="nav-btn" onclick="showTab('nueva-venta', this)"><i class="fas fa-shopping-cart"></i> Ingresar Venta</button>
+                <button class="nav-btn" onclick="showTab('inventario', this)"><i class="fas fa-box"></i> Inventario Actual</button>
+                <button class="nav-btn" onclick="showTab('ventas', this)"><i class="fas fa-coins"></i> Historial Ventas</button>
+                <button class="nav-btn" onclick="showTab('registro', this)"><i class="fas fa-history"></i> Registro Histórico</button>
+                <button class="nav-btn" onclick="showTab('factura', this)"><i class="fas fa-file-invoice"></i> Crear Factura</button>
+                <button class="nav-btn" onclick="showTab('historial-facturas', this)"><i class="fas fa-file-alt"></i> Historial Facturas</button>
+                <button class="nav-btn" onclick="showTab('config-negocio', this)"><i class="fas fa-cog"></i> Mi Negocio</button>
+                <button class="nav-btn" id="nav-superadmin" onclick="showTab('superadmin', this)" style="display: none; color: #ffc107;"><i class="fas fa-crown"></i> Panel SuperAdmin</button>
+            </nav>
+            <div class="sidebar-footer">
+                <button class="nav-btn logout-btn" onclick="cerrarSesion()"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</button>
+            </div>
+        </div>
 
-                    <div id="info-equipo-factura" class="info-box" style="display: none;">
-                        <p class="resaltado"><strong>Equipo Vendido Encontrado:</strong></p>
-                        <p id="detalle-modelo-factura"></p>
-                        <p id="detalle-venta-factura"></p>
-                    </div>
+        <main class="content">
+            <!-- Pestaña: Nuevo Equipo -->
+            <section id="nuevo" class="tab-content active">
+                <div class="card form-card">
+                    <h3>Registrar Nuevo Teléfono</h3>
+                    <form id="form-ingreso">
+                        <div class="input-group">
+                            <label>Fecha de Ingreso</label>
+                            <input type="date" id="fecha" required>
+                        </div>
+                        <div class="input-group">
+                            <label>IMEI del Equipo</label>
+                            <div class="imei-scanner-group">
+                                <input type="number" id="imei" placeholder="Ej: 359123..." required>
+                                <div id="loading-imei" class="spinner-rgb" style="display: none;"></div>
+                                <button type="button" class="btn-scan" id="btn-scan-imei" onclick="abrirScanner('imei')"><i class="fas fa-barcode"></i> Escanear</button>
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label>Modelo del Equipo</label>
+                            <input type="text" id="modelo" placeholder="Ej: Samsung Galaxy A54" required>
+                        </div>
+                        <div class="row">
+                            <div class="input-group">
+                                <label>RAM (GB)</label>
+                                <input type="number" id="ram" placeholder="Ej: 8" required>
+                            </div>
+                            <div class="input-group">
+                                <label>ROM (GB)</label>
+                                <input type="number" id="rom" placeholder="Ej: 256" required>
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label>Precio de Entrada (COP)</label>
+                            <input type="text" id="precio_entrada" placeholder="Ej: 850.000" oninput="formatearMoneda(this)" required>
+                        </div>
+                        <button type="submit" class="btn-primary">Guardar en Inventario</button>
+                    </form>
+                </div>
+            </section>
 
-                    <div class="input-group">
-                        <label>Nombre del Cliente</label>
-                        <input type="text" id="cliente_nombre" placeholder="Ej: Juan Pérez" required>
+            <!-- Pestaña: Inventario -->
+            <section id="inventario" class="tab-content">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Equipos Disponibles</h3>
+                        <button class="btn-pdf" onclick="descargarPDF('inventario')"><i class="fas fa-file-pdf"></i> PDF</button>
                     </div>
-                    <div class="row">
-                        <div class="input-group">
-                            <label>Cédula del Cliente</label>
-                            <input type="number" id="cliente_cedula" placeholder="Ej: 1002..." required>
-                        </div>
-                        <div class="input-group">
-                            <label>Teléfono del Cliente</label>
-                            <input type="number" id="cliente_telefono" placeholder="Ej: 320..." required>
-                        </div>
+                    <div class="table-responsive">
+                        <table id="tabla-inventario">
+                            <thead>
+                                <tr><th>N°</th><th>Fecha Ingreso</th><th>IMEI</th><th>Modelo</th><th>Specs</th><th>Precio Costo</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
                     </div>
+                </div>
+            </section>
 
-                    <div class="row">
+            <!-- Pestaña: Ingresar Venta -->
+            <section id="nueva-venta" class="tab-content">
+                <div class="card form-card">
+                    <h3>Registrar Salida / Venta</h3>
+                    <form id="form-venta">
                         <div class="input-group">
-                            <label>N° Cuotas</label>
-                            <input type="number" id="factura_cuotas" placeholder="Ej: 4">
+                            <label>Buscar Equipo (Por Modelo o escanear IMEI)</label>
+                            <div class="imei-scanner-group">
+                                <input type="text" id="buscar_imei" list="lista-imeis" placeholder="Escribe o escanea..." required autocomplete="off">
+                                <button type="button" class="btn-scan" onclick="abrirScanner('buscar_imei')"><i class="fas fa-barcode"></i> Escanear</button>
+                            </div>
+                            <datalist id="lista-imeis"></datalist>
                         </div>
-                        <div class="input-group">
-                            <label>Pago Cuota (COP)</label>
-                            <input type="text" id="factura_valor_cuota" placeholder="Ej: 150.000" oninput="formatearMoneda(this)">
+
+                        <div id="info-equipo-venta" class="info-box" style="display: none;">
+                            <p class="resaltado"><strong>Equipo Seleccionado:</strong></p>
+                            <p id="detalle-modelo"></p>
+                            <p id="detalle-costo"></p>
                         </div>
+
                         <div class="input-group">
-                            <label>Frecuencia</label>
-                            <select id="factura_frecuencia">
-                                <option value="">No aplica (Contado)</option>
-                                <option value="15">15 Días (Quincenal)</option>
-                                <option value="30">30 Días (Mensual)</option>
+                            <label>Plataforma de Pago / Crédito</label>
+                            <select id="plataforma_venta" required>
+                                <option value="Contado" selected>💰 Contado</option>
+                                <option value="Aló Crédit">📱 Aló Crédit</option>
+                                <option value="PayJoy">📱 PayJoy</option>
+                                <option value="Sistecrédito">📱 Sistecrédito</option>
+                                <option value="KrediYA">📱 KrediYA</option>
+                                <option value="Otra Plataforma">📱 Otra Plataforma</option>
                             </select>
                         </div>
-                    </div>
 
-                    <div class="row">
-                        <div class="input-group">
-                            <label>Vendedor Autorizado</label>
-                            <select id="vendedor_nombre" required>
-                                <option value="Aldibier Rivera">Aldibier Rivera</option>
-                                <option value="Duberney Cardona">Duberney Cardona</option>
+                        <div class="row">
+                            <div class="input-group">
+                                <label>Precio Final Venta (COP)</label>
+                                <input type="text" id="precio_venta" placeholder="Ej: 1.000.000" oninput="formatearMoneda(this)" required>
+                            </div>
+                            <div class="input-group">
+                                <label>CUOTA INICIAL REAL (Efectivo)</label>
+                                <input type="text" id="cuota_inicial" placeholder="Lo que da el cliente" oninput="formatearMoneda(this)">
+                            </div>
+                            <div class="input-group">
+                                <label>Abono Plataforma</label>
+                                <input type="text" id="cuota_fantasma" placeholder="Ej: 383.150" oninput="formatearMoneda(this)" style="border-color: #dc3545;">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-primary" id="btn-confirmar-venta" disabled>Confirmar Venta</button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Pestaña: Historial de Ventas -->
+            <section id="ventas" class="tab-content">
+                <div class="card">
+                    <div class="card-header" style="flex-wrap: wrap; gap: 15px;">
+                        <h3 style="margin:0; border:none; padding:0;">Historial de Equipos Vendidos</h3>
+                        <div style="display: flex; gap: 10px; align-items: center;">
+                            <select id="filtro-mes-ventas" onchange="renderizarVistas()" style="padding: 8px 12px; border: 1px solid var(--primary-orange); border-radius: 6px; cursor: pointer; font-weight: bold; width: auto; font-size: 14px;">
+                                <option value="todos">Mes: Todos</option>
                             </select>
+                            <button class="btn-pdf" onclick="descargarPDF('ventas')"><i class="fas fa-file-pdf"></i> PDF</button>
                         </div>
                     </div>
-                    <div class="input-group">
-                        <label>Firma del Cliente (Dibujar con el dedo)</label>
-                        <div style="border: 2px dashed var(--primary-orange); border-radius: 6px; background: #ffffff; touch-action: none; overflow: hidden;">
-                            <canvas id="firma_cliente" width="400" height="150" style="width: 100%; display: block;"></canvas>
+                    <div class="table-responsive">
+                        <table id="tabla-ventas">
+                            <thead>
+                                <tr><th>Fecha y Hora</th><th>IMEI</th><th>Modelo</th><th>Costo</th><th>Venta Neta</th><th>Plataforma</th><th>Ganancia</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Pestaña: Registro Histórico -->
+            <section id="registro" class="tab-content">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Registro Histórico Master</h3>
+                        <button class="btn-pdf" onclick="descargarPDF('registro')"><i class="fas fa-file-pdf"></i> PDF</button>
+                    </div>
+                    <div class="table-responsive">
+                        <table id="tabla-registro">
+                            <thead>
+                                <tr><th>Fecha de Ingreso</th><th>IMEI</th><th>Modelo</th><th>Specs</th><th>Costo</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Pestaña: Crear Factura -->
+            <section id="factura" class="tab-content">
+                <div class="card form-card">
+                    <h3>Generar Factura de Venta</h3>
+                    <form id="form-factura">
+                        <div class="input-group">
+                            <label>Buscar Equipo Vendido (Por Modelo o Escanear IMEI)</label>
+                            <div class="imei-scanner-group">
+                                <input type="text" id="buscar_imei_factura" list="lista-imeis-ventas" placeholder="Escanea el IMEI del equipo vendido..." required autocomplete="off">
+                                <button type="button" class="btn-scan" onclick="abrirScanner('buscar_imei_factura')"><i class="fas fa-barcode"></i> Escanear</button>
+                            </div>
+                            <datalist id="lista-imeis-ventas"></datalist>
                         </div>
-                        <button type="button" class="btn-scan" onclick="limpiarFirma()" style="margin-top: 5px; justify-content: center;"><i class="fas fa-eraser"></i> Borrar Firma</button>
+
+                        <div id="info-equipo-factura" class="info-box" style="display: none;">
+                            <p class="resaltado"><strong>Equipo Vendido Encontrado:</strong></p>
+                            <p id="detalle-modelo-factura"></p>
+                            <p id="detalle-venta-factura"></p>
+                        </div>
+
+                        <div class="input-group">
+                            <label>Nombre del Cliente</label>
+                            <input type="text" id="cliente_nombre" placeholder="Ej: Juan Pérez" required>
+                        </div>
+                        <div class="row">
+                            <div class="input-group">
+                                <label>Cédula del Cliente</label>
+                                <input type="number" id="cliente_cedula" placeholder="Ej: 1002..." required>
+                            </div>
+                            <div class="input-group">
+                                <label>Teléfono del Cliente</label>
+                                <input type="number" id="cliente_telefono" placeholder="Ej: 320..." required>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="input-group">
+                                <label>N° Cuotas</label>
+                                <input type="number" id="factura_cuotas" placeholder="Ej: 4">
+                            </div>
+                            <div class="input-group">
+                                <label>Pago Cuota (COP)</label>
+                                <input type="text" id="factura_valor_cuota" placeholder="Ej: 150.000" oninput="formatearMoneda(this)">
+                            </div>
+                            <div class="input-group">
+                                <label>Frecuencia</label>
+                                <select id="factura_frecuencia" style="background-color: var(--card-bg); color: var(--text-light); pointer-events: none;">
+                                    <option value="15" selected>15 Días (Quincenal)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="input-group">
+                                <label>Vendedor Autorizado <small style="color: var(--primary-orange); cursor: pointer;" onclick="showTab('config-negocio')">(Administrar en ⚙️ Mi Negocio)</small></label>
+                                <select id="vendedor_nombre" required>
+                                    <option value="Vendedor Principal">Vendedor Principal</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <label>Firma del Cliente (Opcional - Si queda vacío se genera firma digital)</label>
+                            <div style="border: 2px dashed var(--primary-orange); border-radius: 6px; background: #ffffff; touch-action: none; overflow: hidden;">
+                                <canvas id="firma_cliente" width="400" height="150" style="width: 100%; display: block;"></canvas>
+                            </div>
+                            <button type="button" class="btn-scan" onclick="limpiarFirma()" style="margin-top: 5px; justify-content: center;"><i class="fas fa-eraser"></i> Borrar Firma</button>
+                        </div>
+
+                        <button type="submit" class="btn-primary" id="btn-generar-factura" disabled><i class="fas fa-print"></i> Generar e Imprimir Factura</button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Pestaña: Historial de Facturas -->
+            <section id="historial-facturas" class="tab-content">
+                <div class="card">
+                    <div class="card-header" style="flex-wrap: wrap; gap: 15px;">
+                        <h3 style="margin:0; border:none; padding:0;">Historial de Facturas Generadas</h3>
+                        <div style="display: flex; gap: 10px; align-items: center;">
+                            <select id="filtro-mes-facturas" onchange="renderizarVistas()" style="padding: 8px 12px; border: 1px solid var(--primary-orange); border-radius: 6px; cursor: pointer; font-weight: bold; width: auto; font-size: 14px;">
+                            </select>
+                            <button class="btn-pdf" onclick="descargarPDF('facturas')"><i class="fas fa-file-pdf"></i> PDF Global</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table id="tabla-facturas">
+                            <thead>
+                                <tr><th>Fecha</th><th>Cliente</th><th>Cédula</th><th>Teléfono</th><th>Equipo / IMEI</th><th>Vendedor</th><th>Acciones</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Pestaña: Configuración del Negocio -->
+            <section id="config-negocio" class="tab-content">
+                <div class="card form-card">
+                    <h3><i class="fas fa-cog"></i> Configuración de Mi Negocio</h3>
+                    <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 20px;">
+                        Estos datos aparecerán automáticamente en tus tirillas POS de 80mm y en las facturas PDF de tus clientes.
+                    </p>
+                    <form id="form-config">
+                        <div class="input-group">
+                            <label>Nombre del Negocio / Almacén</label>
+                            <input type="text" id="cfg-nombre" placeholder="Ej: TecnoMóvil Express" required>
+                        </div>
+                        <div class="row">
+                            <div class="input-group">
+                                <label>NIT / Cédula Comercial</label>
+                                <input type="text" id="cfg-nit" placeholder="Ej: 12345678-9">
+                            </div>
+                            <div class="input-group">
+                                <label>Teléfono / WhatsApp</label>
+                                <input type="text" id="cfg-telefono" placeholder="Ej: 300 123 4567">
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="input-group">
+                                <label>Dirección</label>
+                                <input type="text" id="cfg-direccion" placeholder="Ej: Cra 7 # 7-37 Centro">
+                            </div>
+                            <div class="input-group">
+                                <label>Ciudad / Municipio</label>
+                                <input type="text" id="cfg-ciudad" placeholder="Ej: Fresno - Tolima">
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <label>Logo del Negocio (Para facturas y tirillas)</label>
+                            <div class="logo-upload-box">
+                                <img id="cfg-logo-preview" src="logo.png" alt="Vista previa logo">
+                                <div style="flex: 1;">
+                                    <input type="file" id="cfg-logo-input" accept="image/*" style="padding: 8px;">
+                                    <button type="button" id="btn-quitar-logo" class="btn-scan" style="margin-top: 8px; height: 34px; font-size: 12px;">
+                                        <i class="fas fa-undo"></i> Usar logo por defecto
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <label>Términos de Garantía (Resumen para tirilla POS)</label>
+                            <textarea id="cfg-garantia" rows="3" placeholder="Ej: Garantía 1 año por defectos de fábrica..."></textarea>
+                        </div>
+
+                        <button type="submit" class="btn-primary"><i class="fas fa-save"></i> Guardar Datos del Negocio</button>
+                    </form>
+
+                    <div class="config-divider"></div>
+
+                    <h3 style="margin-bottom: 15px;"><i class="fas fa-users"></i> Vendedores Autorizados</h3>
+                    <div class="imei-scanner-group" style="margin-bottom: 15px;">
+                        <input type="text" id="nuevo-vendedor-input" placeholder="Nombre del nuevo vendedor...">
+                        <button type="button" class="btn-scan" id="btn-agregar-vendedor"><i class="fas fa-user-plus"></i> Agregar</button>
+                    </div>
+                    <ul id="lista-vendedores-config" class="vendedores-list"></ul>
+                </div>
+            </section>
+
+            <!-- Pestaña: Panel SuperAdmin (Solo visible para el administrador) -->
+            <section id="superadmin" class="tab-content">
+                <div class="card">
+                    <div class="card-header" style="flex-wrap: wrap; gap: 15px;">
+                        <h3 style="margin:0; border:none; padding:0; color: #ffc107;"><i class="fas fa-crown"></i> Panel SuperAdmin - Control de Licencias</h3>
+                        <button class="btn-scan" onclick="cargarPanelSuperAdmin()"><i class="fas fa-sync-alt"></i> Refrescar</button>
                     </div>
 
-                    <button type="submit" class="btn-primary" id="btn-generar-factura" disabled><i class="fas fa-file-pdf"></i> Generar Factura en PDF</button>
-                </form>
+                    <div class="sa-stats-grid">
+                        <div class="sa-stat-card"><span>Total Negocios</span><strong id="sa-total">0</strong></div>
+                        <div class="sa-stat-card" style="border-color: #28a745;"><span>Activos</span><strong id="sa-activos" style="color: #28a745;">0</strong></div>
+                        <div class="sa-stat-card" style="border-color: #ffc107;"><span>En Prueba</span><strong id="sa-prueba" style="color: #ffc107;">0</strong></div>
+                        <div class="sa-stat-card" style="border-color: #dc3545;"><span>Vencidos</span><strong id="sa-vencidos" style="color: #dc3545;">0</strong></div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table id="tabla-superadmin">
+                            <thead>
+                                <tr><th>Negocio</th><th>Correo</th><th>Estado</th><th>Vencimiento</th><th>Acciones Rápidas</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal: Recuperar Contraseña -->
+    <div id="reset-modal" class="modal">
+        <div class="modal-content alert-content" style="max-width: 380px;">
+            <span class="close-modal" onclick="cerrarResetModal()">&times;</span>
+            <div class="alert-icon" style="color: var(--primary-orange);"><i class="fas fa-key"></i></div>
+            <h3 style="color: var(--primary-orange); margin-bottom: 10px;">Recuperar Contraseña</h3>
+            <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 15px;">
+                Ingresa el correo con el que accedes y te enviaremos un enlace para restablecer tu clave.
+            </p>
+            <div class="input-group" style="text-align: left;">
+                <input type="email" id="reset-email" placeholder="correo@tunegocio.com">
             </div>
-        </section>
-    </main>
-    
+            <button type="button" class="btn-primary" id="btn-send-reset">Enviar Enlace</button>
+        </div>
+    </div>
+
     <!-- Modal para el Escáner Centrado -->
     <div id="scanner-modal" class="modal">
         <div class="modal-content">
@@ -274,7 +520,7 @@
             <div id="reader"></div>
         </div>
     </div>
-    
+
     <!-- MODAL DE ALERTA PERSONALIZADA -->
     <div id="custom-alert" class="modal">
         <div class="modal-content alert-content">
@@ -285,10 +531,28 @@
         </div>
     </div>
 
-    <!-- Librerías limpias -->
+    <!-- MODAL DE CONFIRMACIÓN (ELIMINAR) -->
+    <div id="custom-confirm" class="modal">
+        <div class="modal-content alert-content">
+            <div class="alert-icon" style="color: var(--primary-orange);"><i class="fas fa-question-circle"></i></div>
+            <h3 id="confirm-title" style="color: var(--primary-orange); margin-bottom: 10px;">Confirmar</h3>
+            <p id="confirm-message">¿Estás seguro?</p>
+            <div class="row" style="margin-top: 25px; gap: 15px;">
+                <button class="btn-primary" id="btn-confirm-cancel" style="background-color: #333333; margin-top: 0;">Cancelar</button>
+                <button class="btn-primary" id="btn-confirm-accept" style="background-color: #dc3545; margin-top: 0;">Eliminar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK (Compat v10) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+    <!-- Librerías de Escáner y PDF -->
     <script src="https://unpkg.com/html5-qrcode"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
-    <script src="app.js?v=40"></script>
+    <script src="app.js?v=200"></script>
 </body>
 </html>
