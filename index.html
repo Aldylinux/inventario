@@ -7,14 +7,12 @@
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#ff6600">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="stylesheet" href="style.css?v=200">
+    <link rel="stylesheet" href="style.css?v=205">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
 <body>
 
-    <!-- ==========================================
-         PANTALLA DE CARGA INICIAL
-         ========================================== -->
+    <!-- PANTALLA DE CARGA INICIAL -->
     <div id="loading-screen" class="fullscreen-overlay">
         <div class="loading-box">
             <img src="logo.png" alt="Inventario Premium" class="auth-logo" onerror="this.style.display='none'">
@@ -23,9 +21,7 @@
         </div>
     </div>
 
-    <!-- ==========================================
-         PANTALLA DE LOGIN (SOLO ACCESO AUTORIZADO)
-         ========================================== -->
+    <!-- PANTALLA DE LOGIN -->
     <div id="login-screen" class="fullscreen-overlay" style="display: none;">
         <div class="auth-card">
             <img src="logo.png" alt="Inventario Premium" class="auth-logo" onerror="this.style.display='none'">
@@ -64,19 +60,17 @@
         </div>
     </div>
 
-    <!-- ==========================================
-         PANTALLA DE COBRO / SUSCRIPCIÓN VENCIDA
-         ========================================== -->
+    <!-- PANTALLA DE COBRO / BLOQUEO OBLIGATORIO -->
     <div id="billing-lock-screen" class="fullscreen-overlay" style="display: none;">
         <div class="billing-card">
-            <div class="billing-badge"><i class="fas fa-lock"></i> LICENCIA VENCIDA</div>
-            <h2 style="color: var(--primary-orange); margin-bottom: 8px;">Renueva tu Inventario Premium</h2>
-            <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 15px;">
+            <div class="billing-badge" id="billing-badge-text"><i class="fas fa-lock"></i> LICENCIA VENCIDA</div>
+            <h2 id="billing-lock-title" style="color: var(--primary-orange); margin-bottom: 8px;">Renueva tu Inventario Premium</h2>
+            <p id="billing-lock-desc" style="color: var(--text-muted); font-size: 14px; margin-bottom: 15px;">
                 Tu periodo de acceso ha finalizado. Tus datos están 100% seguros y se reactivarán al instante tras confirmar tu pago.
             </p>
 
             <div class="billing-price-box">
-                <span class="billing-price">$20.000</span>
+                <span class="billing-price" id="billing-price-display">$35.000</span>
                 <span class="billing-period">COP / mes</span>
             </div>
 
@@ -111,9 +105,7 @@
         </div>
     </div>
 
-    <!-- ==========================================
-         APLICACIÓN PRINCIPAL
-         ========================================== -->
+    <!-- APLICACIÓN PRINCIPAL -->
     <div id="app-container" style="display: none; width: 100%; min-height: 100vh;">
 
         <div id="install-banner" class="install-banner" style="display: none;">
@@ -156,6 +148,17 @@
         </div>
 
         <main class="content">
+            <!-- BANNER DE AVISO CUANDO FALTA 1 DÍA -->
+            <div id="expiry-warning-banner" class="expiry-banner">
+                <div class="expiry-banner-text">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <div id="expiry-banner-msg">¡Pendiente! Tu licencia vence mañana.</div>
+                </div>
+                <button type="button" class="btn-pay-now" onclick="abrirModalPagoAnticipado()">
+                    <i class="fas fa-qrcode"></i> Pagar Ahora
+                </button>
+            </div>
+
             <!-- Pestaña: Nuevo Equipo -->
             <section id="nuevo" class="tab-content active">
                 <div class="card form-card">
@@ -468,7 +471,7 @@
                 </div>
             </section>
 
-            <!-- Pestaña: Panel SuperAdmin (Solo visible para el administrador) -->
+            <!-- Pestaña: Panel SuperAdmin -->
             <section id="superadmin" class="tab-content">
                 <div class="card">
                     <div class="card-header" style="flex-wrap: wrap; gap: 15px;">
@@ -486,7 +489,7 @@
                     <div class="table-responsive">
                         <table id="tabla-superadmin">
                             <thead>
-                                <tr><th>Negocio</th><th>Correo</th><th>Estado</th><th>Vencimiento</th><th>Acciones Rápidas</th></tr>
+                                <tr><th>Negocio</th><th>Correo</th><th>Precio/Mes</th><th>Estado</th><th>Vencimiento</th><th>Acciones Rápidas</th></tr>
                             </thead>
                             <tbody></tbody>
                         </table>
@@ -494,6 +497,49 @@
                 </div>
             </section>
         </main>
+    </div>
+
+    <!-- Modal: Pago Anticipado (cuando falta 1 día) -->
+    <div id="modal-pago-anticipado" class="modal">
+        <div class="modal-content alert-content" style="max-width: 420px;">
+            <span class="close-modal" onclick="cerrarModalPagoAnticipado()">&times;</span>
+            <h3 style="color: var(--primary-orange); margin-bottom: 8px;">Renovar Licencia</h3>
+            <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 12px;">
+                Realiza tu pago anticipado para seguir trabajando sin cortes.
+            </p>
+            <div class="billing-price-box" style="margin-bottom: 12px;">
+                <span class="billing-price" id="early-price-display">$35.000</span>
+                <span class="billing-period">COP / mes</span>
+            </div>
+            <div class="billing-payment-box" style="margin-bottom: 12px;">
+                <img src="qr-nequi.png" alt="QR Nequi Negocios" class="billing-qr" style="width: 165px; height: 165px;" onerror="this.style.display='none'">
+                <div class="breb-box">
+                    <span>Llave Bre-B: <strong>0091258508</strong></span>
+                    <button type="button" class="btn-copy-mini" onclick="copiarLlaveBreB()"><i class="fas fa-copy"></i> Copiar</button>
+                </div>
+            </div>
+            <a id="early-whatsapp-btn" href="#" target="_blank" class="btn-whatsapp">
+                <i class="fab fa-whatsapp"></i> Enviar Comprobante
+            </a>
+        </div>
+    </div>
+
+    <!-- Modal: Editar Precio Personalizado (SuperAdmin) -->
+    <div id="modal-precio-admin" class="modal">
+        <div class="modal-content alert-content" style="max-width: 380px;">
+            <span class="close-modal" onclick="cerrarModalPrecio()">&times;</span>
+            <div class="alert-icon" style="color: #ffc107;"><i class="fas fa-tags"></i></div>
+            <h3 style="color: var(--primary-orange); margin-bottom: 8px;">Tarifa Personalizada</h3>
+            <p id="precio-admin-negocio" style="color: var(--text-muted); font-size: 13px; margin-bottom: 15px;">Negocio</p>
+            <div class="input-group" style="text-align: left;">
+                <label>Valor Mensual de la Licencia (COP)</label>
+                <input type="text" id="input-precio-admin" placeholder="Ej: 35.000" oninput="formatearMoneda(this)">
+            </div>
+            <div class="row" style="margin-top: 15px; gap: 10px;">
+                <button type="button" class="btn-primary" style="background:#333; margin-top:0;" onclick="cerrarModalPrecio()">Cancelar</button>
+                <button type="button" class="btn-primary" style="background:#28a745; margin-top:0;" id="btn-guardar-precio-admin">Guardar Precio</button>
+            </div>
+        </div>
     </div>
 
     <!-- Modal: Recuperar Contraseña -->
@@ -553,6 +599,6 @@
     <script src="https://unpkg.com/html5-qrcode"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
-    <script src="app.js?v=200"></script>
+    <script src="app.js?v=205"></script>
 </body>
 </html>

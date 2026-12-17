@@ -1,5 +1,5 @@
 // ==========================================
-// 0. CONFIGURACIÓN DE FIREBASE Y SUPERADMIN
+// 0. CONFIGURACIÓN DE FIREBASE Y LICENCIAS
 // ==========================================
 const firebaseConfig = {
     apiKey: "AIzaSyDigH5bek7t9MhPT1zMwPx-TUj9yoKF_iE",
@@ -17,12 +17,18 @@ const db = firebase.database();
 
 const SUPERADMIN_EMAIL = "aldivierrivera2020@gmail.com";
 const WHATSAPP_SOPORTE = "573027364763";
+const LLAVE_BREB = "0091258508";
+const PRECIO_BASE_MENSUAL = 35000;
+const HORAS_PRUEBA = 12;
 
 let usuarioActual = null;
 let serverTimeOffset = 0;
 let listenersActivos = [];
+let intervaloLicencia = null;
+let alertaVencimientoMostrada = false;
+let uidEditandoPrecio = null;
 
-// Sincronizar desfase con el reloj oficial de Firebase (anti-manipulación)
+// Sincronizar con el reloj oficial del servidor Firebase (anti-manipulación)
 db.ref(".info/serverTimeOffset").on("value", (snap) => {
     serverTimeOffset = snap.val() || 0;
 });
@@ -237,13 +243,13 @@ document.getElementById('btn-send-reset').addEventListener('click', async () => 
     }
 });
 
-// Botones de pantalla de cobro
-document.getElementById('btn-copy-breb').addEventListener('click', () => {
-    const llave = document.getElementById('breb-key-text').innerText;
-    navigator.clipboard.writeText(llave).then(() => {
-        mostrarAlerta('Llave Copiada', `Llave Bre-B ${llave} copiada al portapapeles.`, 'success');
+window.copiarLlaveBreB = function() {
+    navigator.clipboard.writeText(LLAVE_BREB).then(() => {
+        mostrarAlerta('Llave Copiada', `Llave Bre-B ${LLAVE_BREB} copiada al portapapeles.`, 'success');
     }).catch(() => {});
-});
+};
+
+document.getElementById('btn-copy-breb').addEventListener('click', copiarLlaveBreB);
 
 document.getElementById('btn-recheck-license').addEventListener('click', () => {
     if (usuarioActual) validarYMostrarEstadoLicencia(licenciaActual);
@@ -251,19 +257,46 @@ document.getElementById('btn-recheck-license').addEventListener('click', () => {
 
 document.getElementById('btn-billing-logout').addEventListener('click', () => cerrarSesion());
 
+const obtenerPrecioLicencia = (lic) => {
+    if (lic && lic.precio !== undefined && lic.precio !== null && !isNaN(Number(lic.precio))) {
+        return Number(lic.precio);
+    }
+    return PRECIO_BASE_MENSUAL;
+};
+
+window.abrirModalPagoAnticipado = function() {
+    const precio = obtenerPrecioLicencia(licenciaActual);
+    document.getElementById('early-price-display').innerText = formatCOP(precio);
+    const msgWA = encodeURIComponent(
+        `Hola, adjunto el comprobante de renovación anticipada (${formatCOP(precio)}) de Inventario Premium.\nNegocio: ${configNegocio.nombre}\nCorreo: ${usuarioActual ? usuarioActual.email : ''}`
+    );
+    document.getElementById('early-whatsapp-btn').href = `https://wa.me/${WHATSAPP_SOPORTE}?text=${msgWA}`;
+    document.getElementById('modal-pago-anticipado').style.display = 'block';
+};
+
+window.cerrarModalPagoAnticipado = function() {
+    document.getElementById('modal-pago-anticipado').style.display = 'none';
+};
+
 window.cerrarSesion = function() {
     desconectarListeners();
+    alertaVencimientoMostrada = false;
     auth.signOut();
 };
 
 function desconectarListeners() {
     listenersActivos.forEach(ref => ref.off());
     listenersActivos = [];
+    if (intervaloLicencia) {
+        clearInterval(intervaloLicencia);
+        intervaloLicencia = null;
+    }
 }
 
 // Observador de sesión Firebase Auth
 auth.onAuthStateChanged(async (user) => {
     desconectarListeners();
+    alertaVencimientoMostrada = false;
     document.getElementById('loading-screen').style.display = 'none';
 
     if (!user) {
@@ -287,14 +320,15 @@ auth.onAuthStateChanged(async (user) => {
     refLicencia.on('value', async (snap) => {
         const lic = snap.val();
 
-        // Primera vez que inicia sesión un usuario nuevo: crear licencia de prueba 24h automáticamente
+        // Primer ingreso de usuario nuevo: 12 horas de prueba automática
         if (!lic && !esSuperAdmin) {
             const ahora = obtenerTiempoServidor();
             const nuevaLic = {
                 correo: user.email,
                 estado: 'prueba',
+                precio: PRECIO_BASE_MENSUAL,
                 creadoEn: ahora,
-                venceEn: ahora + (24 * 60 * 60 * 1000)
+                venceEn: ahora + (HORAS_PRUEBA * 60 * 60 * 1000)
             };
             try {
                 await refLicencia.set(nuevaLic);
@@ -308,6 +342,13 @@ auth.onAuthStateChanged(async (user) => {
         validarYMostrarEstadoLicencia(lic);
     });
 
+    // Verificar vigencia cada 30 segundos para bloquear al instante si vence con la app abierta
+    intervaloLicencia = setInterval(() => {
+        if (usuarioActual && licenciaActual) {
+            validarYMostrarEstadoLicencia(licenciaActual);
+        }
+    }, 30000);
+
     // 2. Conectar datos del negocio en Tiempo Real
     conectarDatosUsuario(user.uid);
 });
@@ -316,10 +357,12 @@ function validarYMostrarEstadoLicencia(lic) {
     if (!usuarioActual) return;
     const esSuperAdmin = (usuarioActual.email || '').toLowerCase() === SUPERADMIN_EMAIL.toLowerCase();
     const badge = document.getElementById('license-badge');
+    const bannerAviso = document.getElementById('expiry-warning-banner');
 
     if (esSuperAdmin) {
         badge.innerText = "👑 SuperAdmin";
         badge.className = "license-pill";
+        if (bannerAviso) bannerAviso.style.display = 'none';
         document.getElementById('billing-lock-screen').style.display = 'none';
         document.getElementById('app-container').style.display = 'flex';
         return;
@@ -329,36 +372,83 @@ function validarYMostrarEstadoLicencia(lic) {
     const venceEn = lic && lic.venceEn ? Number(lic.venceEn) : 0;
     const msRestantes = venceEn - ahora;
     const suspendida = lic && lic.estado === 'suspendida';
+    const precioLicencia = obtenerPrecioLicencia(lic);
 
+    // BLOQUEO TOTAL CUANDO VENCE (12h de prueba terminadas, mes vencido o suspendida)
     if (suspendida || msRestantes <= 0) {
-        // Bloquear app con pantalla de cobro
         document.getElementById('app-container').style.display = 'none';
+        document.getElementById('modal-pago-anticipado').style.display = 'none';
         document.getElementById('billing-lock-screen').style.display = 'flex';
         document.getElementById('billing-user-email').innerText = usuarioActual.email;
+        document.getElementById('billing-price-display').innerText = formatCOP(precioLicencia);
+
+        const eraPrueba = lic && lic.estado === 'prueba';
+        document.getElementById('billing-badge-text').innerHTML = eraPrueba
+            ? '<i class="fas fa-clock"></i> PRUEBA FINALIZADA'
+            : '<i class="fas fa-lock"></i> LICENCIA VENCIDA';
+        document.getElementById('billing-lock-title').innerText = eraPrueba
+            ? 'Activa tu Inventario Premium'
+            : 'Renueva tu Inventario Premium';
+        document.getElementById('billing-lock-desc').innerText = eraPrueba
+            ? 'Tus 12 horas de prueba han terminado. Todo el inventario que montaste quedó guardado y se desbloqueará al instante al activar tu mes.'
+            : 'Tu periodo de acceso ha finalizado. Tus datos están 100% seguros y se reactivarán al instante tras confirmar tu pago.';
 
         const msgWA = encodeURIComponent(
-            `Hola, adjunto el comprobante de renovación mensual ($20.000) de Inventario Premium.\nNegocio: ${configNegocio.nombre}\nCorreo: ${usuarioActual.email}`
+            `Hola, adjunto el comprobante de pago mensual (${formatCOP(precioLicencia)}) de Inventario Premium.\nNegocio: ${configNegocio.nombre}\nCorreo: ${usuarioActual.email}`
         );
         document.getElementById('billing-whatsapp-btn').href = `https://wa.me/${WHATSAPP_SOPORTE}?text=${msgWA}`;
         return;
     }
 
-    // Licencia vigente -> mostrar aplicación
+    // LICENCIA VIGENTE -> MOSTRAR APP
     document.getElementById('billing-lock-screen').style.display = 'none';
     document.getElementById('app-container').style.display = 'flex';
 
+    const horasRestantes = Math.max(1, Math.ceil(msRestantes / (1000 * 60 * 60)));
     const diasRestantes = Math.ceil(msRestantes / (1000 * 60 * 60 * 24));
-    const horasRestantes = Math.ceil(msRestantes / (1000 * 60 * 60));
+    const esPrueba = lic && lic.estado === 'prueba';
 
-    if (msRestantes < 24 * 60 * 60 * 1000) {
-        badge.innerText = `⏳ Quedan ${horasRestantes}h`;
+    if (esPrueba) {
+        badge.innerText = `⏳ Prueba (${horasRestantes}h)`;
         badge.className = "license-pill warn";
-    } else if (diasRestantes <= 3) {
-        badge.innerText = `⚠️ Quedan ${diasRestantes} días`;
-        badge.className = "license-pill warn";
+
+        // En las últimas 2 horas de prueba mostrar aviso en banner superior
+        if (msRestantes <= 2 * 60 * 60 * 1000 && bannerAviso) {
+            document.getElementById('expiry-banner-msg').innerHTML =
+                `<strong>Tu prueba termina pronto:</strong> quedan aprox. ${horasRestantes} hora(s). Activa tu mes por <strong>${formatCOP(precioLicencia)}</strong> para no perder acceso.`;
+            bannerAviso.style.display = 'flex';
+        } else if (bannerAviso) {
+            bannerAviso.style.display = 'none';
+        }
     } else {
-        badge.innerText = `✔ Activa (${diasRestantes} días)`;
-        badge.className = "license-pill";
+        // Licencia activa: faltando 1 día (<= 24 horas) mostrar alerta + banner fijo
+        if (msRestantes <= 24 * 60 * 60 * 1000) {
+            badge.innerText = `⚠️ Vence en ${horasRestantes}h`;
+            badge.className = "license-pill warn";
+
+            if (bannerAviso) {
+                document.getElementById('expiry-banner-msg').innerHTML =
+                    `<strong>¡Pendientes! Tu licencia vence mañana</strong> (quedan ${horasRestantes}h). Valor de renovación: <strong>${formatCOP(precioLicencia)}</strong>.`;
+                bannerAviso.style.display = 'flex';
+            }
+
+            if (!alertaVencimientoMostrada) {
+                alertaVencimientoMostrada = true;
+                mostrarAlerta(
+                    'Licencia por Vencer',
+                    `¡Pendientes! Tu licencia de Inventario Premium vence en menos de 1 día (${horasRestantes}h).\n\nValor de renovación: ${formatCOP(precioLicencia)} COP.\nPuedes realizar el pago desde el botón "Pagar Ahora" en la parte superior para evitar el bloqueo del sistema.`,
+                    'warning'
+                );
+            }
+        } else if (diasRestantes <= 3) {
+            badge.innerText = `⚠️ Quedan ${diasRestantes} días`;
+            badge.className = "license-pill warn";
+            if (bannerAviso) bannerAviso.style.display = 'none';
+        } else {
+            badge.innerText = `✔ Activa (${diasRestantes} días)`;
+            badge.className = "license-pill";
+            if (bannerAviso) bannerAviso.style.display = 'none';
+        }
     }
 }
 
@@ -423,7 +513,6 @@ function aplicarConfigVisual() {
     const bgLogoImg = document.getElementById('bg-logo-img');
     if (bgLogoImg) bgLogoImg.src = logoSrc;
 
-    // Llenar formulario de Mi Negocio
     document.getElementById('cfg-nombre').value = configNegocio.nombre || "";
     document.getElementById('cfg-nit').value = configNegocio.nit === "Sin configurar" ? "" : (configNegocio.nit || "");
     document.getElementById('cfg-direccion').value = configNegocio.direccion.includes("Configura tu") ? "" : (configNegocio.direccion || "");
@@ -432,7 +521,6 @@ function aplicarConfigVisual() {
     document.getElementById('cfg-garantia').value = configNegocio.garantia || CONFIG_DEFAULT.garantia;
     document.getElementById('cfg-logo-preview').src = logoSrc;
 
-    // Actualizar lista de vendedores en Facturación y en Configuración
     const selectVendedor = document.getElementById('vendedor_nombre');
     const ulVendedores = document.getElementById('lista-vendedores-config');
     const vendedores = configNegocio.vendedores || ["Vendedor Principal"];
@@ -463,7 +551,6 @@ function aplicarConfigVisual() {
     }
 }
 
-// Comprimir logo subido por el cliente a Base64 ligero
 document.getElementById('cfg-logo-input').addEventListener('change', function(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -558,14 +645,14 @@ window.eliminarVendedor = function(index) {
 };
 
 // ==========================================
-// 6. PANEL SUPERADMIN (GESTIÓN DE CLIENTES)
+// 6. PANEL SUPERADMIN (LICENCIAS Y PRECIOS)
 // ==========================================
 window.cargarPanelSuperAdmin = async function() {
     if (!usuarioActual || (usuarioActual.email || '').toLowerCase() !== SUPERADMIN_EMAIL.toLowerCase()) return;
 
     const tbody = document.querySelector('#tabla-superadmin tbody');
     if (!tbody) return;
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">Cargando negocios...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Cargando negocios...</td></tr>';
 
     try {
         const snap = await db.ref('usuarios').once('value');
@@ -584,9 +671,11 @@ window.cargarPanelSuperAdmin = async function() {
 
             total++;
             const nombreNeg = cfg.nombre || "Sin configurar";
+            const precioNeg = obtenerPrecioLicencia(lic);
             const venceEn = lic.venceEn ? Number(lic.venceEn) : 0;
             const msRest = venceEn - ahora;
             const diasRest = Math.ceil(msRest / (1000 * 60 * 60 * 24));
+            const horasRest = Math.max(1, Math.ceil(msRest / (1000 * 60 * 60)));
             const suspendida = lic.estado === 'suspendida';
 
             let estadoBadge = '';
@@ -595,24 +684,28 @@ window.cargarPanelSuperAdmin = async function() {
                 estadoBadge = `<span style="color:#ff4d5e; font-weight:bold;">● ${suspendida ? 'Suspendida' : 'Vencida'}</span>`;
             } else if (lic.estado === 'prueba') {
                 prueba++;
-                estadoBadge = `<span style="color:#ffc107; font-weight:bold;">● Prueba (${diasRest}d)</span>`;
+                estadoBadge = `<span style="color:#ffc107; font-weight:bold;">● Prueba (${horasRest}h)</span>`;
             } else {
                 activos++;
-                estadoBadge = `<span style="color:#28a745; font-weight:bold;">● Activa (${diasRest}d)</span>`;
+                const etiquetaTiempo = msRest <= 24 * 60 * 60 * 1000 ? `${horasRest}h` : `${diasRest}d`;
+                estadoBadge = `<span style="color:#28a745; font-weight:bold;">● Activa (${etiquetaTiempo})</span>`;
             }
 
             const fechaVence = venceEn ? new Date(venceEn).toLocaleDateString('es-CO') : '---';
+            const nombreSeguro = nombreNeg.replace(/'/g, "");
 
             tbody.innerHTML += `
                 <tr>
                     <td><strong>${nombreNeg}</strong></td>
                     <td style="font-size:13px;">${correo}</td>
+                    <td style="font-weight:bold; color: var(--primary-orange);">${formatCOP(precioNeg)}</td>
                     <td>${estadoBadge}</td>
                     <td style="font-size:13px;">${fechaVence}</td>
                     <td>
                         <div style="display:flex; gap:6px; flex-wrap:wrap;">
                             <button class="sa-btn" style="background:#28a745;" onclick="gestionarLicencia('${uid}', 30, '${correo}')">+30 Días</button>
                             <button class="sa-btn" style="background:#007bff;" onclick="gestionarLicencia('${uid}', 7, '${correo}')">+7 Días</button>
+                            <button class="sa-btn" style="background:#ff9800; color:#121212;" onclick="abrirModalPrecio('${uid}', '${nombreSeguro}', ${precioNeg})">💰 Precio</button>
                             <button class="sa-btn" style="background:#dc3545;" onclick="suspenderLicencia('${uid}')">Cortar</button>
                         </div>
                     </td>
@@ -625,22 +718,52 @@ window.cargarPanelSuperAdmin = async function() {
         document.getElementById('sa-vencidos').innerText = vencidos;
 
         if (total === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Aún no hay clientes registrados. Crea una cuenta en Firebase Auth y cuando inicien sesión aparecerán aquí.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--text-muted);">Aún no hay clientes registrados. Crea una cuenta en Firebase Auth y cuando inicien sesión aparecerán aquí.</td></tr>';
         }
     } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#dc3545;">Error leyendo usuarios. Verifica las reglas de Firebase.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#dc3545;">Error leyendo usuarios. Verifica las reglas de Firebase.</td></tr>';
     }
 };
+
+window.abrirModalPrecio = function(uid, nombreNeg, precioActual) {
+    uidEditandoPrecio = uid;
+    document.getElementById('precio-admin-negocio').innerText = `Establecimiento: ${nombreNeg}`;
+    document.getElementById('input-precio-admin').value = new Intl.NumberFormat('es-CO').format(precioActual || PRECIO_BASE_MENSUAL);
+    document.getElementById('modal-precio-admin').style.display = 'block';
+};
+
+window.cerrarModalPrecio = function() {
+    uidEditandoPrecio = null;
+    document.getElementById('modal-precio-admin').style.display = 'none';
+};
+
+document.getElementById('btn-guardar-precio-admin').addEventListener('click', async () => {
+    if (!uidEditandoPrecio) return;
+    const nuevoPrecio = limpiarNumero(document.getElementById('input-precio-admin').value);
+    if (nuevoPrecio <= 0) {
+        mostrarAlerta('Precio inválido', 'Ingresa un valor mayor a 0.', 'warning');
+        return;
+    }
+    try {
+        await db.ref(`usuarios/${uidEditandoPrecio}/licencia`).update({ precio: nuevoPrecio });
+        cerrarModalPrecio();
+        mostrarAlerta('Precio Actualizado', `La nueva tarifa mensual quedó en ${formatCOP(nuevoPrecio)}.`, 'success');
+        cargarPanelSuperAdmin();
+    } catch (err) {
+        mostrarAlerta('Error', 'No se pudo actualizar el precio.', 'error');
+    }
+});
 
 window.gestionarLicencia = async function(uid, dias, correo) {
     const ahora = obtenerTiempoServidor();
     const snap = await db.ref(`usuarios/${uid}/licencia`).once('value');
     const actual = snap.val() || {};
-    const base = (actual.venceEn && actual.venceEn > ahora && actual.estado !== 'suspendida') ? actual.venceEn : ahora;
+    const base = (actual.venceEn && actual.venceEn > ahora && actual.estado === 'activa') ? actual.venceEn : ahora;
     const nuevoVence = base + (dias * 24 * 60 * 60 * 1000);
 
     await db.ref(`usuarios/${uid}/licencia`).update({
         correo: actual.correo || correo,
+        precio: obtenerPrecioLicencia(actual),
         estado: 'activa',
         venceEn: nuevoVence
     });

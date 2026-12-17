@@ -1,4 +1,4 @@
-const CACHE_NAME = 'inventario-premium-v1';
+const CACHE_NAME = 'inventario-premium-v2';
 
 self.addEventListener('install', event => {
   self.skipWaiting();
